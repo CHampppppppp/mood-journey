@@ -23,3 +23,10 @@ export type Period = {
   created_at: Date;
 };
 
+export type Anniversary = {
+  id: number;
+  title: string;
+  event_date: Date;
+  created_at: Date;
+};
+

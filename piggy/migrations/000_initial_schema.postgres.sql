@@ -93,12 +93,31 @@ COMMENT ON COLUMN period_alerts.sent_at IS '发送时间';
 
 CREATE INDEX IF NOT EXISTS idx_period_alerts_sent_at ON period_alerts (sent_at);
 
+-- ============================================
+-- anniversaries 表：纪念日记录
+-- ============================================
+CREATE TABLE IF NOT EXISTS anniversaries (
+  id SERIAL PRIMARY KEY,
+  title varchar(100) NOT NULL,
+  event_date date NOT NULL,
+  created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+COMMENT ON TABLE anniversaries IS '纪念日记录表';
+COMMENT ON COLUMN anniversaries.id IS '主键';
+COMMENT ON COLUMN anniversaries.title IS '纪念日名称';
+COMMENT ON COLUMN anniversaries.event_date IS '日期';
+COMMENT ON COLUMN anniversaries.created_at IS '创建时间';
+
+CREATE INDEX IF NOT EXISTS idx_anniversaries_event_date ON anniversaries(event_date);
+
 -- 说明:
 -- moods: 存储用户的心情记录，包括类型、强度、备注和时间
 -- periods: 存储经期开始日期，用于预测未来经期
 -- account_locks: 记录账号锁定信息（密码错误等），支持密码和密保两种锁定类型
 -- login_logs: 记录成功登录的日志（隐式记录，不显示给用户）
 -- period_alerts: 记录经期预警邮件的发送记录，用于防重发和冷却控制
+-- anniversaries: 存储纪念日信息，用于日历显示
 -- 
 -- PostgreSQL 语法说明:
 -- - BIGSERIAL/SERIAL: 自动递增的整数类型（相当于 MySQL 的 AUTO_INCREMENT）

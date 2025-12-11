@@ -13,8 +13,8 @@ import {
   differenceInCalendarDays
 } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, X, Edit2 } from 'lucide-react';
-import type { Mood } from '@/lib/types';
+import { ChevronLeft, ChevronRight, X, Edit2, Star, Trash2 } from 'lucide-react';
+import type { Mood, Anniversary } from '@/lib/types';
 import { MOODS } from './MoodForm';
 import { HeartSticker, PawSticker, ArrowSticker } from './KawaiiStickers';
 
@@ -23,6 +23,7 @@ interface MoodCalendarProps {
   moods: Mood[];
   periodStatus: Record<string, 'actual' | 'predicted'>;
   onEditMood?: (mood: Mood) => void;
+  anniversaries?: Anniversary[];
 }
 
 // 优化的日期格子组件 - 漫画风格
@@ -32,7 +33,8 @@ const DayCell = memo(({
   periodType,
   isToday,
   onMoodClick,
-  getMoodEmoji
+  getMoodEmoji,
+  anniversaries
 }: {
   day: Date;
   mood: Mood | null;
@@ -40,15 +42,22 @@ const DayCell = memo(({
   isToday: boolean;
   onMoodClick: (mood: Mood) => void;
   getMoodEmoji: (moodValue: string) => string;
+  anniversaries?: Anniversary[];
 }) => {
   const isPeriod = Boolean(periodType);
   const isPredicted = periodType === 'predicted';
+  const dayAnniversaries = anniversaries?.filter(a => {
+    // 纪念日只比较月和日
+    const aDate = new Date(a.event_date);
+    return aDate.getMonth() === day.getMonth() && aDate.getDate() === day.getDate();
+  });
+  const hasAnniversary = dayAnniversaries && dayAnniversaries.length > 0;
 
   return (
-    <div className="aspect-square relative">
+    <div className="aspect-square relative group">
       <button
         onClick={() => mood && onMoodClick(mood)}
-        disabled={!mood}
+        disabled={!mood && !hasAnniversary}
         className={`w-full h-full rounded-xl flex items-center justify-center text-lg transition-all duration-200 border-2
         ${mood
             ? 'bg-white border-black shadow-[2px_2px_0_#1a1a1a] hover:shadow-[4px_4px_0_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 cursor-pointer'
@@ -60,6 +69,8 @@ const DayCell = memo(({
           }
         ${isPeriod && !mood ? (isPredicted ? 'bg-[#fff4f8] border-pink-200 border-dashed' : 'bg-pink-50 border-pink-300 border-dashed') : ''}
         ${isPeriod && mood ? (isPredicted ? 'ring-2 ring-pink-200 ring-offset-1' : 'ring-2 ring-pink-400 ring-offset-1') : ''}
+        ${hasAnniversary && !mood ? 'bg-yellow-50 border-yellow-300 border-dashed' : ''}
+        ${hasAnniversary && mood ? 'ring-2 ring-yellow-400 ring-offset-1' : ''}
       `}
       >
         {mood ? (
@@ -67,11 +78,33 @@ const DayCell = memo(({
             {getMoodEmoji(mood.mood)}
           </span>
         ) : (
-          <span className={`text-sm font-bold ${isPeriod ? (isPredicted ? 'text-pink-300' : 'text-pink-500') : ''}`}>
+          <span className={`text-sm font-bold ${isPeriod ? (isPredicted ? 'text-pink-300' : 'text-pink-500') : ''} ${hasAnniversary ? 'text-yellow-600' : ''}`}>
             {format(day, 'd')}
           </span>
         )}
       </button>
+
+      {/* 纪念日悬浮提示 */}
+      {hasAnniversary && (
+        <div className="absolute opacity-0 group-hover:opacity-100 transition-opacity duration-200 bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 whitespace-nowrap bg-white border-2 border-black rounded-lg px-3 py-1.5 shadow-[2px_2px_0_#1a1a1a] pointer-events-none">
+          {dayAnniversaries.map((ann, idx) => (
+            <div key={idx} className="flex items-center gap-1.5 text-xs font-bold text-black">
+              <Star size={12} className="text-yellow-400 fill-yellow-400" />
+              <span>{ann.title}</span>
+            </div>
+          ))}
+          {/* 小三角 */}
+          <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-black"></div>
+        </div>
+      )}
+
+      {/* 纪念日标记 - 星星 */}
+      {hasAnniversary && (
+        <div className="absolute -top-1.5 -left-1.5 z-10 animate-pulse">
+          <Star size={16} className="text-yellow-400 fill-yellow-400 drop-shadow-[1px_1px_0_rgba(0,0,0,1)]" />
+        </div>
+      )}
+
       {/* 经期标记 */}
       {isPeriod && (
         <span
@@ -92,7 +125,7 @@ const DayCell = memo(({
 
 DayCell.displayName = 'DayCell';
 
-function MoodCalendar({ moods, periodStatus, onEditMood }: MoodCalendarProps) {
+function MoodCalendar({ moods, periodStatus, onEditMood, anniversaries }: MoodCalendarProps) {
   // 使用函数初始化，确保只在客户端执行，避免 SSR 和客户端时区不一致
   // 服务端渲染时返回 null，客户端 hydration 时使用客户端时区的当前日期
   const [currentMonth, setCurrentMonth] = useState<Date | null>(null);
@@ -276,6 +309,7 @@ function MoodCalendar({ moods, periodStatus, onEditMood }: MoodCalendarProps) {
               isToday={isToday}
               onMoodClick={setSelectedMood}
               getMoodEmoji={getMoodEmoji}
+              anniversaries={anniversaries}
             />
           );
         })}

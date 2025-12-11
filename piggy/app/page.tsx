@@ -1,4 +1,4 @@
-import { getMoods, getPeriods } from '@/lib/actions';
+import { getMoods, getPeriods, getAnniversaries } from '@/lib/actions';
 import { hasValidSession } from '@/lib/auth';
 import MoodDashboard from './components/MoodDashboard';
 import LoginScreen from './components/LoginScreen';
@@ -12,7 +12,7 @@ export default async function Home() {
     return <LoginScreen />;
   }
 
-  const [moods, periods] = await Promise.all([getMoods(), getPeriods()]);
+  const [moods, periods, anniversaries] = await Promise.all([getMoods(), getPeriods(), getAnniversaries()]);
 
-  return <MoodDashboard moods={moods} periods={periods} />;
+  return <MoodDashboard moods={moods} periods={periods} anniversaries={anniversaries} />;
 }

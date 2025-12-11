@@ -16,10 +16,10 @@
 import pool from './db';
 import { revalidatePath } from 'next/cache';
 
-import type { Mood, Period } from './types';
+import type { Mood, Period, Anniversary } from './types';
 import { sendSuperMoodAlert } from './email';
 import { addMemories, searchMemories, deleteMemories, type MemoryRecord } from './vectorStore';
-export type { Mood, Period } from './types';
+export type { Mood, Period, Anniversary } from './types';
 
 // 标记 date_key 列是否已确保存在（避免重复检查）
 let dateKeyColumnEnsured = false;
@@ -111,7 +111,7 @@ export async function saveMood(formData: FormData) {
         periodDate = new Date();
         periodDate.setHours(0, 0, 0, 0);
       }
-      
+
       await pool.query(
         'INSERT INTO periods (start_date) VALUES (?)',
         [periodDate]
@@ -251,7 +251,7 @@ export async function logMoodFromAI({ mood, intensity, note }: { mood: string; i
   } catch (err) {
     console.error('[logMoodFromAI] Unexpected error when preparing memory', err);
   }
-  
+
   revalidatePath('/');
   return { success: true, isUpdate };
 }
@@ -286,18 +286,18 @@ const MOOD_LABELS: Record<string, string> = {
  */
 export async function listMoodsFromAI({ limit = 5, date }: { limit?: number; date?: string }) {
   const safeLimit = Math.min(Math.max(1, limit), 20);
-  
+
   let query = 'SELECT id, mood, intensity, note, date_key, created_at FROM moods';
   const params: any[] = [];
-  
+
   if (date) {
     query += ' WHERE date_key = ?';
     params.push(date);
   }
-  
+
   query += ' ORDER BY created_at DESC LIMIT ?';
   params.push(safeLimit);
-  
+
   const { rows } = await pool.query<{
     id: number;
     mood: string;
@@ -306,15 +306,15 @@ export async function listMoodsFromAI({ limit = 5, date }: { limit?: number; dat
     date_key: string;
     created_at: Date;
   }>(query, params);
-  
+
   if (rows.length === 0) {
-    return { 
-      success: true, 
+    return {
+      success: true,
       message: date ? `${date} 没有心情记录。` : '还没有任何心情记录。',
-      moods: [] 
+      moods: []
     };
   }
-  
+
   // 格式化记录，方便 AI 展示给用户
   const formattedMoods = rows.map((m, idx) => {
     const dateStr = m.date_key || new Date(m.created_at).toLocaleDateString('zh-CN');
@@ -330,7 +330,7 @@ export async function listMoodsFromAI({ limit = 5, date }: { limit?: number; dat
       summary: `${idx + 1}. [ID:${m.id}] ${dateStr} - ${intensityLabel}${moodLabel}${m.note ? `（${m.note}）` : ''}`,
     };
   });
-  
+
   return {
     success: true,
     message: `找到 ${rows.length} 条心情记录：\n${formattedMoods.map(m => m.summary).join('\n')}`,
@@ -341,15 +341,15 @@ export async function listMoodsFromAI({ limit = 5, date }: { limit?: number; dat
 /**
  * AI 调用：修改心情记录
  */
-export async function updateMoodFromAI({ 
-  id, 
-  mood, 
-  intensity, 
-  note 
-}: { 
-  id: number; 
-  mood?: string; 
-  intensity?: number; 
+export async function updateMoodFromAI({
+  id,
+  mood,
+  intensity,
+  note
+}: {
+  id: number;
+  mood?: string;
+  intensity?: number;
   note?: string;
 }) {
   // 先检查记录是否存在
@@ -357,29 +357,29 @@ export async function updateMoodFromAI({
     'SELECT id, mood, intensity, note FROM moods WHERE id = ?',
     [id]
   );
-  
+
   if (!existing || existing.length === 0) {
     return { success: false, message: `找不到 ID 为 ${id} 的心情记录。` };
   }
-  
+
   const current = existing[0];
   const newMood = mood || current.mood;
   const newIntensity = intensity ?? current.intensity;
   const newNote = note !== undefined ? note : current.note;
-  
+
   await pool.query(
     'UPDATE moods SET mood = ?, intensity = ?, note = ? WHERE id = ?',
     [newMood, newIntensity, newNote, id]
   );
-  
+
   revalidatePath('/');
-  
+
   const moodLabel = MOOD_LABELS[newMood] || newMood;
   const intensityLabel = ['', '一点点', '中度', '超级'][newIntensity] || '';
-  
-  return { 
-    success: true, 
-    message: `已将心情记录修改为：${intensityLabel}${moodLabel}${newNote ? `（${newNote}）` : ''}` 
+
+  return {
+    success: true,
+    message: `已将心情记录修改为：${intensityLabel}${moodLabel}${newNote ? `（${newNote}）` : ''}`
   };
 }
 
@@ -392,21 +392,21 @@ export async function deleteMoodFromAI({ id }: { id: number }) {
     'SELECT id, mood, date_key FROM moods WHERE id = ?',
     [id]
   );
-  
+
   if (!existing || existing.length === 0) {
     return { success: false, message: `找不到 ID 为 ${id} 的心情记录。` };
   }
-  
+
   const record = existing[0];
   const moodLabel = MOOD_LABELS[record.mood] || record.mood;
-  
+
   await pool.query('DELETE FROM moods WHERE id = ?', [id]);
-  
+
   revalidatePath('/');
-  
-  return { 
-    success: true, 
-    message: `已删除 ${record.date_key || '该日期'} 的 ${moodLabel} 心情记录。` 
+
+  return {
+    success: true,
+    message: `已删除 ${record.date_key || '该日期'} 的 ${moodLabel} 心情记录。`
   };
 }
 
@@ -415,7 +415,7 @@ export async function deleteMoodFromAI({ id }: { id: number }) {
  */
 export async function listPeriodsFromAI({ limit = 5 }: { limit?: number }) {
   const safeLimit = Math.min(Math.max(1, limit), 12);
-  
+
   // 使用 created_at 而非 start_date，避免时区问题
   const { rows } = await pool.query<{
     id: number;
@@ -425,15 +425,15 @@ export async function listPeriodsFromAI({ limit = 5 }: { limit?: number }) {
     'SELECT id, start_date, created_at FROM periods ORDER BY created_at DESC LIMIT ?',
     [safeLimit]
   );
-  
+
   if (rows.length === 0) {
-    return { 
-      success: true, 
+    return {
+      success: true,
       message: '还没有任何经期记录。',
-      periods: [] 
+      periods: []
     };
   }
-  
+
   // 格式化记录
   const formattedPeriods = rows.map((p, idx) => {
     // 使用 created_at 作为实际开始日期
@@ -445,7 +445,7 @@ export async function listPeriodsFromAI({ limit = 5 }: { limit?: number }) {
       summary: `${idx + 1}. [ID:${p.id}] ${dateStr}`,
     };
   });
-  
+
   return {
     success: true,
     message: `找到 ${rows.length} 条经期记录：\n${formattedPeriods.map(p => p.summary).join('\n')}`,
@@ -462,26 +462,26 @@ export async function updatePeriodFromAI({ id, startDate }: { id: number; startD
     'SELECT id FROM periods WHERE id = ?',
     [id]
   );
-  
+
   if (!existing || existing.length === 0) {
     return { success: false, message: `找不到 ID 为 ${id} 的经期记录。` };
   }
-  
+
   const newDate = new Date(startDate);
-  
+
   // 更新 start_date 和 created_at，保持一致性
   await pool.query(
     'UPDATE periods SET start_date = ?, created_at = ? WHERE id = ?',
     [newDate, newDate, id]
   );
-  
+
   revalidatePath('/');
-  
+
   const dateStr = newDate.toLocaleDateString('zh-CN');
-  
-  return { 
-    success: true, 
-    message: `已将经期开始日期修改为 ${dateStr}。` 
+
+  return {
+    success: true,
+    message: `已将经期开始日期修改为 ${dateStr}。`
   };
 }
 
@@ -494,21 +494,21 @@ export async function deletePeriodFromAI({ id }: { id: number }) {
     'SELECT id, created_at FROM periods WHERE id = ?',
     [id]
   );
-  
+
   if (!existing || existing.length === 0) {
     return { success: false, message: `找不到 ID 为 ${id} 的经期记录。` };
   }
-  
+
   const record = existing[0];
   const dateStr = new Date(record.created_at).toLocaleDateString('zh-CN');
-  
+
   await pool.query('DELETE FROM periods WHERE id = ?', [id]);
-  
+
   revalidatePath('/');
-  
-  return { 
-    success: true, 
-    message: `已删除 ${dateStr} 的经期记录。` 
+
+  return {
+    success: true,
+    message: `已删除 ${dateStr} 的经期记录。`
   };
 }
 
@@ -553,16 +553,16 @@ export async function updateMemoryFromAI({ id, content }: { id: string; content:
   if (!id || !content) {
     return { success: false, message: 'ID and content are required.' };
   }
-  
+
   const now = new Date();
   const datetime = now.toISOString();
-  
+
   // 构造 MemoryRecord
   const memory: MemoryRecord = {
     id: id,
     text: content,
     metadata: {
-      type: 'note', 
+      type: 'note',
       author: 'piggy',
       datetime: datetime,
     },
@@ -592,4 +592,46 @@ export async function deleteMemoryFromAI({ id }: { id: string }) {
     console.error('Failed to delete memory', err);
     return { success: false, message: '删除失败。' };
   }
+}
+
+/**
+ * 获取所有纪念日
+ */
+export async function getAnniversaries(): Promise<Anniversary[]> {
+  const { rows } = await pool.query<Anniversary>('SELECT * FROM anniversaries ORDER BY event_date ASC');
+  return rows;
+}
+
+/**
+ * 保存纪念日
+ */
+export async function saveAnniversary(formData: FormData) {
+  const id = formData.get('id') as string;
+  const title = formData.get('title') as string;
+  const eventDate = formData.get('event_date') as string;
+
+  if (!title) throw new Error('Title is required');
+  if (!eventDate) throw new Error('Event date is required');
+
+  if (id) {
+    await pool.query(
+      'UPDATE anniversaries SET title = ?, event_date = ? WHERE id = ?',
+      [title, eventDate, id]
+    );
+  } else {
+    await pool.query(
+      'INSERT INTO anniversaries (title, event_date) VALUES (?, ?)',
+      [title, eventDate]
+    );
+  }
+
+  revalidatePath('/');
+}
+
+/**
+ * 删除纪念日
+ */
+export async function deleteAnniversary(id: number) {
+  await pool.query('DELETE FROM anniversaries WHERE id = ?', [id]);
+  revalidatePath('/');
 }

@@ -60,11 +60,23 @@ CREATE TABLE IF NOT EXISTS period_alerts (
   INDEX idx_period_alerts_sent_at (sent_at)
 );
 
+-- ============================================
+-- anniversaries 表：纪念日记录
+-- ============================================
+CREATE TABLE IF NOT EXISTS anniversaries (
+  id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT '主键',
+  title varchar(100) NOT NULL COMMENT '纪念日名称',
+  event_date date NOT NULL COMMENT '日期',
+  created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  INDEX idx_anniversaries_event_date (event_date)
+);
+
 -- 说明:
 -- moods: 存储用户的心情记录，包括类型、强度、备注和时间
 -- periods: 存储经期开始日期，用于预测未来经期
 -- account_locks: 记录账号锁定信息（密码错误等），支持密码和密保两种锁定类型
 -- login_logs: 记录成功登录的日志（隐式记录，不显示给用户）
 -- period_alerts: 记录经期预警邮件的发送记录，用于防重发和冷却控制
+-- anniversaries: 存储纪念日信息，用于日历显示
 -- 
 -- 所有索引都在表定义中创建，避免使用 IF NOT EXISTS（MySQL 版本兼容性问题）

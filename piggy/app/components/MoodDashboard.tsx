@@ -2,14 +2,15 @@
 
 import { useState, useEffect, useMemo, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar as CalendarIcon, List as ListIcon, type LucideIcon, Plus, X } from 'lucide-react';
+import { Calendar as CalendarIcon, List as ListIcon, type LucideIcon, Plus, X, Star } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
 import MoodCalendar from './MoodCalendar';
 import MoodHistory from './MoodHistory';
 import MoodForm from './MoodForm';
-import type { Mood, Period } from '@/lib/types';
+import AnniversaryForm from './AnniversaryForm';
+import type { Mood, Period, Anniversary } from '@/lib/types';
 import LogoutButton from './LogoutButton';
 import {
   CatSticker, DogSticker, HeartSticker, PawSticker, SleepyCatSticker,
@@ -524,9 +525,10 @@ const TabButton = memo(({
 
 TabButton.displayName = 'TabButton';
 
-export default function MoodDashboard({ moods, periods }: { moods: Mood[], periods: Period[] }) {
+export default function MoodDashboard({ moods, periods, anniversaries }: { moods: Mood[], periods: Period[], anniversaries: Anniversary[] }) {
   const [view, setView] = useState<'calendar' | 'history'>('calendar');
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isAnniversaryOpen, setIsAnniversaryOpen] = useState(false);
   const [editingMood, setEditingMood] = useState<Mood | null>(null);
   const [randomDecorations, setRandomDecorations] = useState<ReturnType<typeof createRandomDecorations> | null>(null);
   // 构建经期状态映射（包含实际记录和未来预测）
@@ -757,7 +759,7 @@ export default function MoodDashboard({ moods, periods }: { moods: Mood[], perio
                   transition={{ duration: 0.25, ease: "easeOut" }}
                   className="h-full"
                 >
-                  <MoodCalendar moods={moods} periodStatus={periodStatus} onEditMood={handleEditMood} />
+                  <MoodCalendar moods={moods} periodStatus={periodStatus} onEditMood={handleEditMood} anniversaries={anniversaries} />
                 </motion.div>
               ) : (
                 <motion.div
@@ -806,6 +808,12 @@ export default function MoodDashboard({ moods, periods }: { moods: Mood[], perio
                 icon={ListIcon}
                 label="列表"
               />
+              <TabButton
+                isActive={isAnniversaryOpen}
+                onClick={() => setIsAnniversaryOpen(true)}
+                icon={Star}
+                label="纪念日"
+              />
             </div>
           </div>
 
@@ -848,6 +856,50 @@ export default function MoodDashboard({ moods, periods }: { moods: Mood[], perio
                   </div>
 
                   <MoodForm onSuccess={handleCloseAdd} initialData={editingMood} />
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Anniversary Modal - 漫画风格 */}
+          <AnimatePresence>
+            {isAnniversaryOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="absolute inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30"
+                onClick={() => setIsAnniversaryOpen(false)}
+              >
+                <motion.div
+                  initial={{ y: "100%" }}
+                  animate={{ y: 0 }}
+                  exit={{ y: "100%" }}
+                  transition={{ type: "spring", damping: 25, stiffness: 300 }}
+                  className="w-full max-w-sm bg-white border-t-4 sm:border-4 border-black rounded-t-3xl sm:rounded-3xl px-4 py-4 sm:shadow-[6px_6px_0_#1a1a1a] h-auto max-h-[92vh] sm:max-h-[90vh] overflow-y-auto scrollbar-hide"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* 拖拽指示条 (仅移动端) */}
+                  <div className="w-10 h-1 bg-black rounded-full mx-auto mb-2 sm:hidden" />
+
+                  {/* 头部 - 带装饰猫咪 */}
+                  <div className="flex justify-between items-center mb-2">
+                    <div className="flex items-center gap-2">
+                      <Star size={32} className="text-yellow-400 fill-yellow-400" />
+                      <h3 className="text-lg font-bold manga-text-thin">
+                        添加纪念日
+                      </h3>
+                    </div>
+                    <button
+                      onClick={() => setIsAnniversaryOpen(false)}
+                      className="cursor-pointer p-1.5 rounded-full border-2 border-black hover:bg-[#ffd6e7] transition-colors"
+                    >
+                      <X size={16} strokeWidth={3} />
+                    </button>
+                  </div>
+
+                  <AnniversaryForm onSuccess={() => setIsAnniversaryOpen(false)} />
                 </motion.div>
               </motion.div>
             )}
